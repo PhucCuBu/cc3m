@@ -1,0 +1,16 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: unzip -q '*.zip' && cd phamnhan-tutien-fabric && sh gradlew build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mod
+          path: phamnhan-tutien-fabric/build/libs/*.jar
