@@ -1,0 +1,50 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build mod cua ThangBaymau123
+        run: |
+          git clone --depth 1 https://github.com/ThangBaymau123/ModTutien.git /tmp/tg
+          cd /tmp/tg
+          sh gradlew --no-daemon build
+          python3 tools/bundle.py
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Build phamnhan
+        run: |
+          ls -la
+          for f in *.zip; do unzip -qo "$f" -d src; done
+          dir=$(dirname "$(find src -name gradlew | head -1)")
+          echo "Thu muc ma nguon: $dir"
+          cd "$dir" && sh gradlew build
+      - name: Gop thanh mot file
+        run: |
+          python3 - <<'PY'
+          import glob, json, zipfile
+          ours = [f for f in glob.glob('src/**/build/libs/*.jar', recursive=True) if 'sources' not in f][0]
+          theirs = sorted(glob.glob('/tmp/tg/build/libs/pham-nhan-tu-tien-*.jar'))[-1]
+          inner = 'META-INF/jars/pham-nhan-tu-tien.jar'
+          with zipfile.ZipFile(ours) as a, zipfile.ZipFile('pntt.jar', 'w', zipfile.ZIP_DEFLATED) as o:
+              for n in a.namelist():
+                  data = a.read(n)
+                  if n == 'fabric.mod.json':
+                      meta = json.loads(data)
+                      meta['jars'] = [{'file': inner}]
+                      meta['authors'] = ['PhucCuBu', 'ThangBaymau123 (Pham Nhan Tu Tien)']
+                      data = json.dumps(meta).encode()
+                  o.writestr(n, data)
+              o.write(theirs, inner)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mod
+          path: pntt.jar
